@@ -73,6 +73,7 @@ This can be chosen using the input `validator version`.
 | `all versioned paths` | Whether to test the optional versioned base URLs:<br><br>/vMAJOR<br>/vMAJOR.MINOR<br>/vMAJOR.MINOR.PATCH<br><br>If `false`, only the mandatory /vMAJOR URL will be tested. | Optional | `false` | `v1+` |
 | `validate unversioned path` | Whether to validate the input URL as a full OPTIMADE implementation without appending any version.<br><br>This action assumes that the 'path' parameter will contain an unversioned URL. As it is not mandatory to run a full OPTIMADE implementation from the unversioned URL, by default, this action will not perform any validation of this URL, beyond checking the mandatory `/versions` endpoint. | Optional | `false` | `v2.3+` |
 | `as type` | Validate the request URL with the provided type, rather than scanning the entire implementation.<br>Example values: `structures`, `reference`. For a full list of values see the [OPTIMADE Python tools documentation](https://www.optimade.org/optimade-python-tools/api_reference/validator/validator/#optimade.validator.validator.ImplementationValidator.__init__).<br>It is expected that `path` points to the exact endpoint to be validated. You must include any versions or similar if desired, as the `path` will be used as given.<br>**NB**: This input takes precedence over `all versioned paths`, `validate unversioned path`, and `index`, meaning these will be _ignored_ if `as type` is defined. | Optional | - | `v1+` |
+| `create output` | Run `optimade-validator` with `--json` to populate [`results`](#results). Requires `optimade` 0.12.1 or later and overrides `verbosity` with `-1`. | Optional | `false` | `v2.2+` |
 | `domain` | Domain for the OPTIMADE URL (defaults to the GitHub Actions runner host). | Optional | `gh_actions_host` | `v1+` |
 | `fail fast` | Whether or not to exit and return a non-zero error code on first failure. | Optional | `false` | `v2+` |
 | `index` | Whether or not this is an index meta-database. | Optional | `false` | `v1+` |
@@ -83,6 +84,34 @@ This can be chosen using the input `validator version`.
 | `minimal` | Whether or not to reduce the validation to a minimal test set that only checks responses and not filters. | Optional | `false` | `v2.4.1+` |
 | `validator version` | Full version of an OPTIMADE Python tools release to PyPI, e.g., `'v0.6.0'` or `'0.3.4'`, which hosts the `optimade-validator`. It can also be a branch, tag, or git commit to use from the GitHub repository, e.g., `'master'` or `'5a5e903'`.<br>See [the pip documentation](https://pip.pypa.io/en/latest/reference/pip_install/#git) for more information of what is allowed here.<br>Finally, it may also be `'latest'` (default), which is understood to be the latest official release of the `optimade` package on PyPI.<br>Note, for the latest development version, choose `'master'`. | **Required** | `latest` | `v1+` |
 | `verbosity` | The verbosity of the output.<br>`0`: minimalistic, `1`: informational, `2`+: debug | Optional | `1` | `v1+` |
+
+## Outputs
+
+### `results`
+
+With `create output: true`, a successful step returns a JSON string containing one summary per validated URL.
+The keys are the API versions tested (e.g., `v1`, `v1.2`, `v1.2.0`), plus `unversioned` if requested.
+When using `as type`, the only validation key is `astype`.
+
+> **Warning**: The action reads and deletes all files matching `*.json` in the workspace root, even when `create output` is disabled.
+> It includes any valid JSON from these files in `results`. Run the action in a clean workspace.
+
+For the index service in [Example usage](#example-usage), give the validation step an `id` and use `jq` in a later step to read the number of successful checks for `/v1`:
+
+```yml
+steps:
+  - uses: Materials-Consortia/optimade-validator-action@v2
+    id: validate
+    with:
+      port: 5001
+      index: true
+      create output: true
+
+  - name: Show successful checks for /v1
+    env:
+      RESULTS: ${{ steps.validate.outputs.results }}
+    run: echo "$RESULTS" | jq '.v1.success_count'
+```
 
 ## Running test suite (developers)
 
